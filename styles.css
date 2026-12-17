@@ -269,48 +269,27 @@ svg {
 .rail-section { padding: 14px clamp(20px, 4.2vw, 60px) 4px; }
 .rail-wrap { position: relative; }
 .rail {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
-    overflow-x: auto;
     padding: 4px 2px 10px;
-    scroll-behavior: smooth;
-    scrollbar-width: none;
 }
-.rail::-webkit-scrollbar { display: none; }
+@media (max-width: 700px)  { .rail { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 430px)  { .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 .rail-tile {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 131px;
-    height: 116px;
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: 131 / 116;
     border-radius: var(--radius);
     background: rgba(255, 255, 255, .05);
     transition: background .15s, transform .2s;
 }
 .rail-tile:hover { background: rgba(255, 255, 255, .12); transform: translateY(-2px); }
 .rail-tile img { max-width: 68%; max-height: 56%; width: auto; height: auto; object-fit: contain; }
-
-.rail-arrow {
-    position: absolute;
-    top: 50%;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    margin-top: -19px;
-    border: 1px solid rgba(255, 255, 255, .12);
-    border-radius: 50%;
-    background: rgba(10, 10, 10, .72);
-    backdrop-filter: blur(8px);
-    opacity: 0;
-    transition: opacity .25s;
-}
-.rail-wrap:hover .rail-arrow, .rail-arrow:focus-visible { opacity: 1; }
-.rail-arrow.prev { left: -14px; }
-.rail-arrow.next { right: -14px; }
-.rail-arrow:disabled { opacity: 0 !important; pointer-events: none; }
 
 /* ---------- Caroselli ---------- */
 .carousel { padding: 10px clamp(20px, 4.2vw, 60px); }
@@ -440,7 +419,7 @@ svg {
 .carousel-arrow:disabled { opacity: 0 !important; pointer-events: none; }
 .carousel-arrow:hover { transform: scale(1.08); }
 
-/* ---------- Pagine di navigazione (Film / Serie / Anime) ---------- */
+/* ---------- Pagine di navigazione (Film / Serie TV) ---------- */
 .page-head { padding: 118px clamp(20px, 4.2vw, 60px) 8px; }
 .page-head h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); font-weight: 800; letter-spacing: -.03em; }
 .page-head p { margin: 4px 0 0; color: var(--fg-muted); font-size: 15px; }
@@ -448,12 +427,12 @@ svg {
 .browse-toolbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 18px clamp(20px, 4.2vw, 60px);
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: visible;
 }
-.browse-toolbar::-webkit-scrollbar { display: none; }
+.filter-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .random-btn {
     display: flex;
@@ -728,7 +707,6 @@ svg {
     .btn-glass { height: 46px; }
     .rail-section, .carousel, .page-head, .browse-toolbar, .results-grid,
     .detail-meta-grid, .skeleton-grid { padding-left: 18px; padding-right: 18px; }
-    .rail-tile { flex-basis: 108px; height: 96px; }
     .poster-card { flex-basis: 140px; }
     .results-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
     .main { padding-bottom: 106px; }
@@ -776,7 +754,7 @@ svg {
 @media (hover: none) {
     .poster-overlay, .poster-add { opacity: 1; transform: none; }
     .poster-play { display: none; }
-    .carousel-arrow, .rail-arrow { display: none; }
+    .carousel-arrow { display: none; }
     .random-btn { max-width: 130px; }
     .random-btn span { opacity: 1; }
 }

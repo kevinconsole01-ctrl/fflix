@@ -27,6 +27,8 @@
         { id: 354,  name: 'Crunchyroll', logo: 'qqyXcZlJQKlRmAD1TCKV7mGLQlt.png' }
     ];
 
+    const HOME_PROVIDER_IDS = [8, 119, 337, 1899, 531, 2];
+
     const GENRES = {
         movie: [
             [28, 'Azione'], [12, 'Avventura'], [16, 'Animazione'], [35, 'Commedia'],
@@ -43,19 +45,11 @@
     };
 
     const HOME_ROWS = [
-        { title: 'Film di Natale', type: 'movie', path: '/discover/movie', params: { with_keywords: '207317', sort_by: 'popularity.desc', 'vote_count.gte': '20' }, href: '#/movies' },
         { title: 'I più votati', type: 'movie', path: '/discover/movie', params: { sort_by: 'vote_average.desc', 'vote_count.gte': '1000' } },
         { title: 'Migliori serie della settimana', type: 'tv', path: '/trending/tv/week' },
         { title: 'Migliori film della settimana', type: 'movie', path: '/trending/movie/week' },
         { title: 'Su Disney+', type: 'movie', path: '/discover/movie', params: { with_watch_providers: '337', watch_region: 'IT', sort_by: 'popularity.desc' } },
         { title: 'Serie TV più votate', type: 'tv', path: '/discover/tv', params: { sort_by: 'vote_average.desc', 'vote_count.gte': '500' } }
-    ];
-
-    const ANIME_ROWS = [
-        { title: 'In tendenza', type: 'tv', path: '/discover/tv', params: { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc' } },
-        { title: 'Popolari questa stagione', type: 'tv', path: '/discover/tv', params: { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc', 'first_air_date.gte': '2025-01-01' } },
-        { title: 'I più amati', type: 'tv', path: '/discover/tv', params: { with_genres: '16', with_original_language: 'ja', sort_by: 'vote_average.desc', 'vote_count.gte': '100' } },
-        { title: 'Film d’animazione', type: 'movie', path: '/discover/movie', params: { with_genres: '16', sort_by: 'popularity.desc' } }
     ];
 
     const ICON = {
@@ -282,16 +276,12 @@
     }
 
     function providerRail() {
-        const tiles = PROVIDERS.map(p => `
+        const tiles = PROVIDERS.filter(p => HOME_PROVIDER_IDS.includes(p.id)).map(p => `
             <a class="rail-tile" href="#/movies" data-provider="${p.id}" aria-label="${esc(p.name)}" title="${esc(p.name)}">
                 <img src="${IMG}w500/${p.logo}" alt="" loading="lazy">
             </a>`).join('');
         return `<section class="rail-section" aria-label="Servizi di streaming">
-            <div class="rail-wrap">
-                <button class="rail-arrow prev" type="button" data-rail="-1" aria-label="Servizi precedenti">${ICON.chevL}</button>
-                <div class="rail" id="serviceRail">${tiles}</div>
-                <button class="rail-arrow next" type="button" data-rail="1" aria-label="Altri servizi">${ICON.chevR}</button>
-            </div>
+            <div class="rail" id="serviceRail">${tiles}</div>
         </section>`;
     }
 
@@ -363,7 +353,7 @@
         startHeroRotation();
     }
 
-    /* ------------------------- home / anime ------------------------- */
+    /* ------------------------- home ------------------------- */
 
     async function renderHome() {
         document.title = 'Home · Fuffaflix';
@@ -405,31 +395,6 @@
                 const items = (data.results || []).slice(0, 20).map(x => normalize(x, row.type));
                 const html = carousel(row.title, items, { href: row.href });
                 main.insertAdjacentHTML('beforeend', html);
-                $('.skeleton-grid')?.remove();
-            } catch { /* riga non disponibile */ }
-        }
-        $('.skeleton-grid')?.remove();
-    }
-
-    async function renderAnime() {
-        document.title = 'Anime · Fuffaflix';
-        state.hero = [];
-        state.heroIndex = 0;
-        main.innerHTML = `<div class="hero" style="min-height:clamp(440px,62vh,660px)"></div>${skeleton()}`;
-        const token = state.renderToken;
-        try {
-            const data = await api('/discover/tv', { with_genres: '16', with_original_language: 'ja', sort_by: 'popularity.desc', page: 1 });
-            if (token !== state.renderToken) return;
-            state.hero = (data.results || []).slice(0, 6).map(x => normalize(x, 'tv'));
-            const old = $('.hero');
-            if (old) old.outerHTML = heroMarkup(state.hero[0], null, { dots: true });
-        } catch { /* nessun hero */ }
-
-        for (const row of ANIME_ROWS) {
-            try {
-                const data = await api(row.path, { page: 1, ...row.params });
-                if (token !== state.renderToken) return;
-                main.insertAdjacentHTML('beforeend', carousel(row.title, (data.results || []).slice(0, 20).map(x => normalize(x, row.type))));
                 $('.skeleton-grid')?.remove();
             } catch { /* riga non disponibile */ }
         }
@@ -483,8 +448,7 @@
         const f = state.browse[type];
         const pillHost = $('#filterPills');
         if (!pillHost) return;
-        pillHost.style.display = 'flex';
-        pillHost.style.gap = '8px';
+        pillHost.className = 'filter-pills';
         pillHost.innerHTML =
             filterPill('genre', 'Tutti i generi', [['', 'Tutti i generi'], ...GENRES[type]], f.genre) +
             filterPill('year', 'Tutti gli anni', yearsOptions(), f.year) +
@@ -626,7 +590,7 @@
     function openSearch() {
         $('#searchOverlay').hidden = false;
         document.body.classList.add('is-locked');
-        $('#searchResults').innerHTML = `<div class="search-hint">Cerca un film, una serie TV o un anime.</div>`;
+        $('#searchResults').innerHTML = `<div class="search-hint">Cerca un film o una serie TV.</div>`;
         setTimeout(() => $('#searchInput').focus(), 30);
     }
 
@@ -639,7 +603,7 @@
     async function doSearch(q) {
         const host = $('#searchResults');
         if (!q.trim()) {
-            host.innerHTML = `<div class="search-hint">Cerca un film, una serie TV o un anime.</div>`;
+            host.innerHTML = `<div class="search-hint">Cerca un film o una serie TV.</div>`;
             return;
         }
         try {
@@ -671,7 +635,7 @@
     function parseRoute() {
         const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
         if (parts[0] === 'title' && parts[2]) return { view: 'title', type: parts[1] === 'tv' ? 'tv' : 'movie', id: parts[2] };
-        const known = ['home', 'movies', 'shows', 'anime', 'list', 'continue'];
+        const known = ['home', 'movies', 'shows', 'list', 'continue'];
         return { view: known.includes(parts[0]) ? parts[0] : 'home' };
     }
 
@@ -684,13 +648,12 @@
 
         const route = parseRoute();
         state.view = route.view;
-        const active = { home: 'home', movies: 'movies', shows: 'shows', anime: 'anime', list: '', continue: '', title: '' }[route.view];
+        const active = { home: 'home', movies: 'movies', shows: 'shows', list: '', continue: '', title: '' }[route.view];
         $$('.nav-tab').forEach(a => a.classList.toggle('is-active', a.dataset.route === active));
 
         switch (route.view) {
             case 'movies': renderBrowse('movie'); break;
             case 'shows': renderBrowse('tv'); break;
-            case 'anime': renderAnime(); break;
             case 'list': renderCollection('list'); break;
             case 'continue': renderCollection('continue'); break;
             case 'title': renderDetail(route.type, route.id); break;
@@ -759,12 +722,6 @@
             return;
         }
 
-        const rail = t.closest('[data-rail]');
-        if (rail) {
-            $('#serviceRail').scrollBy({ left: Number(rail.dataset.rail) * 460, behavior: 'smooth' });
-            return;
-        }
-
         const provider = t.closest('[data-provider]');
         if (provider) {
             state.browse.movie.provider = String(provider.dataset.provider);
@@ -782,6 +739,18 @@
                 state.openFilter.pill.classList.remove('is-open');
             }
             menu.hidden = !willOpen;
+            if (willOpen) {
+                menu.style.left = '';
+                menu.style.right = '';
+                const box = menu.getBoundingClientRect();
+                if (box.right > window.innerWidth - 12) {
+                    menu.style.left = 'auto';
+                    menu.style.right = '0';
+                } else if (box.left < 12) {
+                    menu.style.left = '0';
+                    menu.style.right = 'auto';
+                }
+            }
             toggle.setAttribute('aria-expanded', String(willOpen));
             pill.classList.toggle('is-open', willOpen);
             state.openFilter = willOpen ? { menu, toggle, pill } : null;
