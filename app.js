@@ -10,7 +10,6 @@
     const IMG = 'https://image.tmdb.org/t/p/';
     const VIX = 'https://vixsrc.to';
     const LS_LIST = 'fuffaflix_watchlist';
-    const LS_PROGRESS = 'fuffaflix_progress';
 
     const PROVIDERS = [
         { id: 8,    name: 'Netflix',     logo: 'wwemzKWzjKYJFfCeiB57q3r4Bcm.png' },
@@ -115,13 +114,34 @@
     async function api(path, params = {}) {
         const url = new URL(TMDB + path);
         url.searchParams.set('api_key', API_KEY);
-        url.searchParams.set('language', 'it-IT');
+        const language = Object.prototype.hasOwnProperty.call(params, 'language') ? params.language : 'it-IT';
+        if (language) url.searchParams.set('language', language);
         Object.entries(params).forEach(([k, v]) => {
+            if (k === 'language') return;
             if (v !== '' && v != null) url.searchParams.set(k, v);
         });
         const res = await fetch(url);
         if (!res.ok) throw new Error('TMDB ' + res.status);
         return res.json();
+    }
+
+    const logoCache = new Map();
+
+    async function fetchLogo(type, id) {
+        const key = `${type}:${id}`;
+        if (logoCache.has(key)) return logoCache.get(key);
+        let file = null;
+        try {
+            const data = await api(`/${type}/${id}/images`, { language: '' });
+            const logos = data.logos || [];
+            const chosen = logos.find(l => l.iso_639_1 === 'it')
+                        || logos.find(l => l.iso_639_1 === 'en')
+                        || logos.find(l => !l.iso_639_1)
+                        || logos[0];
+            file = chosen?.file_path || null;
+        } catch { /* nessun logo disponibile */ }
+        logoCache.set(key, file);
+        return file;
     }
 
     const poster = (item, size = 'w500') => item?.poster_path ? IMG + size + item.poster_path : '';
@@ -163,7 +183,6 @@
 
     function favKey(item) { return `${typeOf(item)}:${item.id}`; }
     function getList() { return readLS(LS_LIST); }
-    function getProgress() { return readLS(LS_PROGRESS).filter(x => (x.progress || 0) < 100); }
 
     function inList(item) { return getList().some(x => favKey(x) === favKey(item)); }
 
@@ -182,20 +201,7 @@
             b.setAttribute('aria-label', on ? `Rimuovi ${data.title} dalla lista` : `Aggiungi ${data.title} alla lista`);
             b.innerHTML = (on ? ICON.check : ICON.plus) + (withLabel ? `<span>${on ? 'Nella lista' : 'La mia lista'}</span>` : '');
         });
-        if (state.view === 'list' || state.view === 'continue') renderRoute();
-    }
-
-    function upsertProgress(item, progress) {
-        const all = readLS(LS_PROGRESS).filter(x => favKey(x) !== favKey(item));
-        all.unshift({ ...normalize(item, typeOf(item)), progress, updatedAt: Date.now(), runtime: item.runtime || 0 });
-        writeLS(LS_PROGRESS, all.slice(0, 60));
-    }
-
-    function markWatched(item) {
-        const all = readLS(LS_PROGRESS).filter(x => favKey(x) !== favKey(item));
-        writeLS(LS_PROGRESS, all);
-        toast('Segnato come visto');
-        if (state.view === 'continue') renderRoute();
+        if (state.view === 'list') renderRoute();
     }
 
     /* ------------------------- riproduzione ------------------------- */
@@ -205,12 +211,6 @@
         let url = type === 'tv'
             ? `${VIX}/tv/${item.id}/${season}/${episode}/`
             : `${VIX}/movie/${item.id}/`;
-        const p = readLS(LS_PROGRESS).find(x => favKey(x) === `${type}:${item.id}`);
-        if (p && p.progress > 0 && p.progress < 100) {
-            const seconds = Math.round((p.progress / 100) * (p.runtime || 90) * 60);
-            if (seconds > 30) url += `?startAt=${seconds}&lang=it`;
-        }
-        upsertProgress({ ...item, type }, 0);
         window.open(url, '_blank', 'noopener,noreferrer');
         toast(type === 'tv' ? `Avvio S${season} E${episode} su VixSrc` : 'Avvio su VixSrc');
     }
@@ -291,7 +291,7 @@
         const on = inList(item);
         const title = itemTitle(item);
         const payload = esc(JSON.stringify(normalize(item, type)));
-        const logo = opts.logo ? `<img class="hero-logo" src="${esc(IMG + 'w500' + opts.logo)}" alt="${esc(title)}" onerror="this.remove()">` : '';
+        const logo = opts.logo ? `<img class="hero-logo" src="${esc(IMG + 'w500' + opts.logo)}" alt="${esc(title)}" onerror="this.remove();this.parentNode.querySelector('.hero-title')?.classList.remove('is-hidden')">` : '';
         const genres = (item.genre_ids || []).slice(0, 1).map(id => genreName(type, id)).filter(Boolean).join('');
         return `<section class="hero ${opts.detail ? 'detail-hero' : ''}" aria-label="Titolo in evidenza">
             <div class="hero-bg" aria-hidden="true"><img src="${esc(backdrop(item, 'original'))}" alt=""></div>
@@ -303,13 +303,13 @@
                     ${genres ? `<span class="eyebrow-sep"></span><span class="muted">${esc(genres)}</span>` : ''}
                 </div>
                 ${logo}
-                <h1 class="hero-title" ${logo ? 'style="position:absolute;left:-9999px"' : ''}>${esc(title)}</h1>
+                <h1 class="hero-title ${logo ? 'is-hidden' : ''}">${esc(title)}</h1>
                 <p class="hero-overview">${esc(item.overview || '')}</p>
                 <div class="hero-actions">
                     <button class="btn-primary" type="button" data-play="${key}" data-item="${payload}">${ICON.play} Riproduci</button>
                     <button class="btn-glass ${on ? 'is-on' : ''}" type="button" data-fav="${key}" data-item="${payload}" aria-label="${on ? 'Rimuovi' : 'Aggiungi'} ${esc(title)} ${on ? 'dalla' : 'alla'} lista">${on ? ICON.check : ICON.plus}<span>${on ? 'Nella lista' : 'La mia lista'}</span></button>
                     <button class="btn-glass" type="button" data-trailer="${key}" data-item="${payload}" aria-label="Guarda il trailer di ${esc(title)}">${ICON.video}<span>Trailer</span></button>
-                    ${opts.detail ? `<button class="btn-glass" type="button" data-watched="${key}" data-item="${payload}" aria-label="Segna ${esc(title)} come visto">${ICON.check}<span>Segna come visto</span></button>` : `<a class="btn-glass" href="#/title/${type}/${item.id}" aria-label="Dettagli di ${esc(title)}">${ICON.info}<span>Dettagli</span></a>`}
+                    ${opts.detail ? '' : `<a class="btn-glass" href="#/title/${type}/${item.id}" aria-label="Dettagli di ${esc(title)}">${ICON.info}<span>Dettagli</span></a>`}
                 </div>
                 ${opts.episodes || ''}
                 ${opts.dots ? `<div class="hero-dots" id="heroDots" role="group" aria-label="Titoli in evidenza">
@@ -342,7 +342,7 @@
         const item = state.hero[i];
         const hero = $('.hero');
         if (!hero) return;
-        hero.outerHTML = heroMarkup(item, null, { dots: true });
+        hero.outerHTML = heroMarkup(item, null, { dots: true, logo: logoCache.get(`${typeOf(item)}:${item.id}`) });
         $$('[data-hero-dot]').forEach(b => b.classList.toggle('is-active', Number(b.dataset.heroDot) === i));
         const pause = $('#heroPause');
         if (pause && state.heroPaused) {
@@ -363,10 +363,7 @@
         startHeroRotation();
 
         const token = state.renderToken;
-        const list = getList(), progress = getProgress();
-        if (progress.length) {
-            main.insertAdjacentHTML('beforeend', carousel('Continua a guardare', progress.slice(0, 20), { type: 'tv' }));
-        }
+        const list = getList();
         if (list.length) {
             main.insertAdjacentHTML('beforeend', carousel('La mia lista', list.slice(0, 20)));
         }
@@ -383,9 +380,16 @@
                 if (m[i]) mixed.push(normalize(m[i], 'movie'));
                 if (s[i] && mixed.length < 7) mixed.push(normalize(s[i], 'tv'));
             }
-            state.hero = mixed;
+            await Promise.all(mixed.map(it => fetchLogo(typeOf(it), it.id)));
+            if (token !== state.renderToken) return;
+            state.hero = mixed.slice().sort((a, b) =>
+                Number(!!logoCache.get(`${typeOf(b)}:${b.id}`)) - Number(!!logoCache.get(`${typeOf(a)}:${a.id}`)));
+            const first = state.hero[0];
             const old = $('.hero');
-            if (old) old.outerHTML = heroMarkup(mixed[0], null, { dots: true });
+            if (old) old.outerHTML = heroMarkup(first, null, {
+                dots: true,
+                logo: logoCache.get(`${typeOf(first)}:${first.id}`)
+            });
         } catch { /* gestito dalle righe sottostanti */ }
 
         for (const row of HOME_ROWS) {
@@ -512,18 +516,15 @@
         } catch { toast('Impossibile scegliere un titolo casuale'); }
     }
 
-    /* ------------------------- lista / continua ------------------------- */
+    /* ------------------------- la mia lista ------------------------- */
 
-    function renderCollection(which) {
-        const items = which === 'list' ? getList() : getProgress();
-        const isList = which === 'list';
-        document.title = (isList ? 'La mia lista' : 'Continua a guardare') + ' · Fuffaflix';
-        main.innerHTML = `<div class="page-head"><h1>${isList ? 'La mia lista' : 'Continua a guardare'}</h1>
-            <p>${isList ? 'I titoli che hai salvato' : 'Riprendi da dove avevi lasciato'}</p></div>
+    function renderCollection() {
+        const items = getList();
+        document.title = 'La mia lista · Fuffaflix';
+        main.innerHTML = `<div class="page-head"><h1>La mia lista</h1>
+            <p>I titoli che hai salvato</p></div>
             ${items.length ? `<div class="results-grid">${items.map(it => posterCard(it)).join('')}</div>`
-            : emptyState(isList ? 'La tua lista è vuota' : 'Nessun titolo in corso',
-                isList ? 'Aggiungi film e serie con il pulsante + per ritrovarli qui.' : 'Avvia un titolo per vederlo comparire qui.',
-                isList ? ICON.plus : ICON.video)}`;
+            : emptyState('La tua lista è vuota', 'Aggiungi film e serie con il pulsante + per ritrovarli qui.', ICON.plus)}`;
     }
 
     /* ------------------------- dettaglio ------------------------- */
@@ -536,8 +537,8 @@
         try {
             const item = await api(`/${type}/${id}`, { append_to_response: 'credits,recommendations,videos,images' });
             if (token !== state.renderToken) return;
-            const logos = item.images?.logos || [];
-            const logo = (logos.find(l => l.iso_639_1 === 'it') || logos.find(l => l.iso_639_1 === 'en') || {}).file_path;
+            const logo = await fetchLogo(type, id);
+            if (token !== state.renderToken) return;
 
             const seasons = type === 'tv' ? (item.seasons || []).filter(s => s.season_number > 0) : [];
             const episodesHtml = seasons.length ? `<div class="episode-controls">
@@ -635,7 +636,7 @@
     function parseRoute() {
         const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
         if (parts[0] === 'title' && parts[2]) return { view: 'title', type: parts[1] === 'tv' ? 'tv' : 'movie', id: parts[2] };
-        const known = ['home', 'movies', 'shows', 'list', 'continue'];
+        const known = ['home', 'movies', 'shows', 'list'];
         return { view: known.includes(parts[0]) ? parts[0] : 'home' };
     }
 
@@ -648,14 +649,13 @@
 
         const route = parseRoute();
         state.view = route.view;
-        const active = { home: 'home', movies: 'movies', shows: 'shows', list: '', continue: '', title: '' }[route.view];
+        const active = { home: 'home', movies: 'movies', shows: 'shows', list: '', title: '' }[route.view];
         $$('.nav-tab').forEach(a => a.classList.toggle('is-active', a.dataset.route === active));
 
         switch (route.view) {
             case 'movies': renderBrowse('movie'); break;
             case 'shows': renderBrowse('tv'); break;
-            case 'list': renderCollection('list'); break;
-            case 'continue': renderCollection('continue'); break;
+            case 'list': renderCollection(); break;
             case 'title': renderDetail(route.type, route.id); break;
             default: renderHome();
         }
@@ -690,14 +690,6 @@
             ev.preventDefault();
             const [type, id] = trailer.dataset.trailer.split(':');
             openTrailer(itemFrom(trailer) || { id: Number(id), type });
-            return;
-        }
-
-        const watched = t.closest('[data-watched]');
-        if (watched) {
-            ev.preventDefault();
-            const [type, id] = watched.dataset.watched.split(':');
-            markWatched(itemFrom(watched) || { id: Number(id), type });
             return;
         }
 
@@ -807,6 +799,7 @@
 
     window.addEventListener('hashchange', renderRoute);
 
+    try { localStorage.removeItem('fuffaflix_progress'); } catch { /* storage non disponibile */ }
     if (!location.hash) location.replace('#/home');
     renderRoute();
 })();
