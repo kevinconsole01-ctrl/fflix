@@ -266,32 +266,6 @@ svg {
 .dot-btn.pause .dot-track { background: rgba(255, 255, 255, .55); }
 .dot-btn.pause svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
 
-/* ---------- Rail dei servizi streaming ---------- */
-.rail-section { padding: 14px clamp(20px, 4.2vw, 60px) 4px; }
-.rail-wrap { position: relative; }
-.rail {
-    display: grid;
-    grid-template-columns: repeat(6, clamp(72px, 10vw, 96px));
-    gap: 8px;
-    padding: 4px 2px 10px;
-}
-@media (max-width: 700px)  { .rail { grid-template-columns: repeat(3, clamp(64px, 20vw, 92px)); } }
-@media (max-width: 430px)  { .rail { grid-template-columns: repeat(2, clamp(64px, 28vw, 92px)); } }
-
-.rail-tile {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-width: 0;
-    aspect-ratio: 131 / 116;
-    border-radius: var(--radius);
-    background: rgba(255, 255, 255, .05);
-    transition: background .15s, transform .2s;
-}
-.rail-tile:hover { background: rgba(255, 255, 255, .12); transform: translateY(-2px); }
-.rail-tile img { max-width: 68%; max-height: 56%; width: auto; height: auto; object-fit: contain; }
-
 /* ---------- Caroselli ---------- */
 .carousel { padding: 10px clamp(20px, 4.2vw, 60px); }
 .carousel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 12px; }
@@ -536,6 +510,29 @@ svg {
 .detail-hero { min-height: clamp(500px, 72vh, 760px); }
 .detail-hero .hero-inner { max-width: 780px; }
 .detail-date { text-transform: uppercase; letter-spacing: .02em; }
+
+.back-btn {
+    position: absolute;
+    top: 92px;
+    left: clamp(20px, 4.2vw, 60px);
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 16px 0 10px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .38);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    backdrop-filter: blur(12px);
+    transition: background .2s, transform .15s;
+}
+.back-btn:hover { background: rgba(255, 255, 255, .16); }
+.back-btn:active { transform: scale(.96); }
+.back-btn svg { width: 18px; height: 18px; }
 
 .detail-meta-grid {
     display: grid;

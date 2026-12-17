@@ -26,8 +26,6 @@
         { id: 354,  name: 'Crunchyroll', logo: 'qqyXcZlJQKlRmAD1TCKV7mGLQlt.png' }
     ];
 
-    const HOME_PROVIDER_IDS = [8, 119, 337, 1899, 531, 2];
-
     const GENRES = {
         movie: [
             [28, 'Azione'], [12, 'Avventura'], [16, 'Animazione'], [35, 'Commedia'],
@@ -81,7 +79,9 @@
         },
         searchTimer: null,
         openFilter: null,
-        renderToken: 0
+        renderToken: 0,
+        currentRoute: null,
+        prevRoute: '#/home'
     };
 
     /* ------------------------- utilità ------------------------- */
@@ -275,16 +275,6 @@
         </section>`;
     }
 
-    function providerRail() {
-        const tiles = PROVIDERS.filter(p => HOME_PROVIDER_IDS.includes(p.id)).map(p => `
-            <a class="rail-tile" href="#/movies" data-provider="${p.id}" aria-label="${esc(p.name)}" title="${esc(p.name)}">
-                <img src="${IMG}w500/${p.logo}" alt="" loading="lazy">
-            </a>`).join('');
-        return `<section class="rail-section" aria-label="Servizi di streaming">
-            <div class="rail" id="serviceRail">${tiles}</div>
-        </section>`;
-    }
-
     function heroMarkup(item, sub, opts = {}) {
         const type = typeOf(item);
         const key = `${type}:${item.id}`;
@@ -296,6 +286,7 @@
         return `<section class="hero ${opts.detail ? 'detail-hero' : ''}" aria-label="Titolo in evidenza">
             <div class="hero-bg" aria-hidden="true"><img src="${esc(backdrop(item, 'original'))}" alt=""></div>
             <div class="hero-inner">
+                ${opts.detail ? `<button class="back-btn" id="backBtn" type="button" data-back="${esc(state.prevRoute)}" aria-label="Torna indietro">${ICON.chevL}<span>Indietro</span></button>` : ''}
                 <div class="hero-eyebrow">
                     <span class="star">${ICON.star}${esc(itemRating(item))}</span>
                     <span class="eyebrow-sep"></span>
@@ -359,7 +350,7 @@
         document.title = 'Home · Fuffaflix';
         state.hero = [];
         state.heroIndex = 0;
-        main.innerHTML = `<div class="hero" style="min-height:clamp(440px,62vh,660px)"></div>${providerRail()}${skeleton()}`;
+        main.innerHTML = `<div class="hero" style="min-height:clamp(440px,62vh,660px)"></div>${skeleton()}`;
         startHeroRotation();
 
         const token = state.renderToken;
@@ -647,6 +638,10 @@
         if (!$('#searchOverlay').hidden) closeSearch();
         window.scrollTo({ top: 0, behavior: 'auto' });
 
+        const nextRoute = location.hash || '#/home';
+        state.prevRoute = state.currentRoute && state.currentRoute !== nextRoute ? state.currentRoute : state.prevRoute;
+        state.currentRoute = nextRoute;
+
         const route = parseRoute();
         state.view = route.view;
         const active = { home: 'home', movies: 'movies', shows: 'shows', list: '', title: '' }[route.view];
@@ -665,6 +660,13 @@
 
     document.addEventListener('click', (ev) => {
         const t = ev.target;
+
+        const back = t.closest('#backBtn');
+        if (back) {
+            const to = back.dataset.back || '#/home';
+            location.hash = to === location.hash ? '#/home' : to;
+            return;
+        }
 
         const fav = t.closest('[data-fav]');
         if (fav) {
@@ -711,12 +713,6 @@
         if (scroll) {
             const track = scroll.closest('.carousel-wrap').querySelector('.track');
             track.scrollBy({ left: Number(scroll.dataset.scroll) * track.clientWidth * .82, behavior: 'smooth' });
-            return;
-        }
-
-        const provider = t.closest('[data-provider]');
-        if (provider) {
-            state.browse.movie.provider = String(provider.dataset.provider);
             return;
         }
 
